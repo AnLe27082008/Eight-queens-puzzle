@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giải đố bài toán 8 Quân Hậu</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1e1e2e;
+            color: #cdd6f4;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 15px;
+            margin: 0;
+        }
+        h1 {
+            margin-bottom: 10px;
+            color: #f9e2af;
+        }
+        .status-bar {
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            background: #313244;
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+        .status-bar span {
+            font-weight: bold;
+            color: #a6e3a1;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(8, 55px);
+            grid-template-rows: repeat(8, 55px);
+            border: 4px solid #585b70;
+            border-radius: 4px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            user-select: none;
+        }
+        .cell {
+            width: 55px;
+            height: 55px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.2rem;
+            cursor: pointer;
+            transition: background-color 0.2s, filter 0.2s;
+            position: relative;
+        }
+        .cell.light {
+            background-color: #f0d9b5;
+            color: #111;
+        }
+        .cell.dark {
+            background-color: #b58863;
+            color: #111;
+        }
+        /* Làm tối các ô bị quân hậu khống chế */
+        .cell.attacked {
+            filter: brightness(0.45);
+        }
+        .cell.attacked::after {
+            content: '';
+            width: 10px;
+            height: 10px;
+            background-color: rgba(243, 139, 168, 0.7);
+            border-radius: 50%;
+            position: absolute;
+        }
+        /* Nếu đặt hậu vào ô đang bị ăn (xung đột) */
+        .cell.conflict {
+            background-color: #e64553 !important;
+            filter: none;
+        }
+        .cell:hover {
+            filter: brightness(1.1);
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button, a.btn {
+            padding: 10px 18px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        button:active, a.btn:active {
+            transform: scale(0.96);
+        }
+        .btn-solve {
+            background-color: #89b4fa;
+            color: #11111b;
+        }
+        .btn-reset {
+            background-color: #f38ba8;
+            color: #11111b;
+        }
+        .btn-wiki {
+            background-color: #a6e3a1;
+            color: #11111b;
+        }
+        .message {
+            margin-top: 15px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            min-height: 24px;
+            color: #a6e3a1;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>♛ Trò chơi xếp 8 Quân Hậu</h1>
+    <div class="status-bar">
+        Số quân hậu đã đặt: <span id="queen-count">0</span> / 8
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <div class="message" id="message"></div>
+
+    <div class="controls">
+        <button class="btn-solve" onclick="showNextSolution()">💡 Cách giải </button>
+        <button class="btn-reset" onclick="resetBoard()">🔄 Chơi lại</button>
+        <a class="btn btn-wiki" href="https://vi.wikipedia.org/wiki/B%C3%A0i_to%C3%A1n_t%C3%A1m_qu%C3%A2n_h%E1%BA%ADu" target="_blank" rel="noopener noreferrer">
+            🌐 Giới thiệu 
+        </a>
+    </div>
+
+    <script>
+        const N = 8;
+        const boardEl = document.getElementById('board');
+        const queenCountEl = document.getElementById('queen-count');
+        const messageEl = document.getElementById('message');
+
+        // Thuật toán Backtracking tìm sẵn 92 nghiệm ngay trên trình duyệt
+        function solveNQueens(n = 8) {
+            const results = [];
+            const board = Array(n).fill(-1);
+
+            function isSafe(row, col) {
+                for (let r = 0; r < row; r++) {
+                    const c = board[r];
+                    if (c === col || Math.abs(c - col) === Math.abs(r - row)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            function backtrack(row) {
+                if (row === n) {
+                    results.push([...board]);
+                    return;
+                }
+                for (let col = 0; col < n; col++) {
+                    if (isSafe(row, col)) {
+                        board[row] = col;
+                        backtrack(row + 1);
+                        board[row] = -1;
+                    }
+                }
+            }
+
+            backtrack(0);
+            return results;
+        }
+
+        let queens = [];
+        const solutions = solveNQueens(N);
+        let currentSolIndex = -1;
+
+        function createBoard() {
+            boardEl.innerHTML = '';
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.classList.add((r + c) % 2 === 0 ? 'light' : 'dark');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleCellClick(r, c));
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(r, c) {
+            const existingIndex = queens.findIndex(q => q.r === r && q.c === c);
+            if (existingIndex !== -1) {
+                queens.splice(existingIndex, 1);
+            } else {
+                if (queens.length >= N) {
+                    messageEl.style.color = '#f9e2af';
+                    messageEl.textContent = 'Bạn đã đặt đủ 8 quân hậu rồi! Hãy gỡ bớt nếu muốn đổi vị trí.';
+                    return;
+                }
+                queens.push({ r, c });
+            }
+            updateBoardUI();
+        }
+
+        function updateBoardUI() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(cell => {
+                cell.textContent = '';
+                cell.classList.remove('attacked', 'conflict');
+            });
+
+            let hasConflict = false;
+
+            queens.forEach(q => {
+                cells.forEach(cell => {
+                    const r = parseInt(cell.dataset.row);
+                    const c = parseInt(cell.dataset.col);
+                    const isSamePos = (r === q.r && c === q.c);
+                    const isAttacked = !isSamePos && (
+                        r === q.r || c === q.c || Math.abs(r - q.r) === Math.abs(c - q.c)
+                    );
+                    if (isAttacked) {
+                        cell.classList.add('attacked');
+                    }
+                });
+            });
+
+            queens.forEach((q, idx) => {
+                const cell = document.querySelector(`.cell[data-row='${q.r}'][data-col='${q.c}']`);
+                cell.textContent = '♛';
+                cell.classList.remove('attacked');
+
+                const conflict = queens.some((other, otherIdx) =>
+                    idx !== otherIdx && (
+                        q.r === other.r ||
+                        q.c === other.c ||
+                        Math.abs(q.r - other.r) === Math.abs(q.c - other.c)
+                    )
+                );
+
+                if (conflict) {
+                    cell.classList.add('conflict');
+                    hasConflict = true;
+                }
+            });
+
+            queenCountEl.textContent = queens.length;
+
+            if (hasConflict) {
+                messageEl.style.color = '#f38ba8';
+                messageEl.textContent = 'Có quân hậu đang ăn nhau (ô màu đỏ)!';
+            } else if (queens.length === N) {
+                messageEl.style.color = '#a6e3a1';
+                messageEl.textContent = '🎉 Chúc mừng! Bạn đã giải thành công bài toán 8 quân hậu!';
+            } else {
+                messageEl.textContent = '';
+            }
+        }
+
+        function showNextSolution() {
+            currentSolIndex = (currentSolIndex + 1) % solutions.length;
+            const sol = solutions[currentSolIndex];
+
+            queens = sol.map((col, row) => ({ r: row, c: col }));
+            updateBoardUI();
+            messageEl.style.color = '#89b4fa';
+            messageEl.textContent = `Đang hiển thị nghiệm số ${currentSolIndex + 1} / ${solutions.length}`;
+        }
+
+        function resetBoard() {
+            queens = [];
+            currentSolIndex = -1;
+            updateBoardUI();
+            messageEl.textContent = '';
+        }
+
+        createBoard();
+    </script>
+</body>
+</html>
